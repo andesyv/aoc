@@ -1,5 +1,7 @@
 import gleam/int
 import gleam/io
+import gleam/list
+import gleam/option
 import gleam/order
 import gleam/result
 import gleam/string
@@ -32,7 +34,6 @@ fn pattern_distance(a: String, b: String) -> Result(Int, Nil) {
 fn follow_program(program: String, position: String) -> Int {
   case program |> string.pop_grapheme {
     Ok(#(target, rest)) -> {
-      // io.println("Target: " <> target <> ", rest: " <> rest)
       let assert Ok(dist) = pattern_distance(position, target)
       dist + follow_program(rest, target)
     }
@@ -49,6 +50,49 @@ fn trim_program(program: String) -> String {
       }
     Error(Nil) -> ""
   }
+}
+
+fn find_next_best(left: String, rest: List(String)) -> option.Option(String) {
+  let mapped =
+    rest
+    |> list.filter_map(fn(x) {
+      use distance <- result.try(pattern_distance(left, x))
+      Ok(#(distance, x))
+    })
+    |> list.max(fn(a, b) { int.compare(a.0, b.0) })
+  case mapped {
+    Ok(result) -> {
+      let #(_, next) = result
+      option.Some(next)
+    }
+    _ -> option.None
+  }
+}
+
+fn optimize_sub_program(program: List(String)) -> List(String) {
+  case program {
+    [x] -> [x]
+    [first, ..rest] -> {
+      // Initially, the most optimal program is just repeating the same waypoint
+      let #(sorted, rest) = rest |> list.partition(fn(x) { first == x })
+
+      // Afterwards, we find the next best one and start anew
+      let rest = case find_next_best(first, rest) {
+        option.Some(next) ->
+          optimize_sub_program([next, ..rest]) |> list.drop(1)
+        option.None -> rest
+      }
+
+      list.append([first, ..sorted], rest)
+    }
+    _ -> []
+  }
+}
+
+fn optimize_program(program: String) -> String {
+  let assert [_, ..program] =
+    optimize_sub_program(["r", ..string.to_graphemes(program)])
+  program |> string.join("")
 }
 
 pub fn main() -> Nil {
@@ -76,9 +120,13 @@ pub fn main() -> Nil {
     <> int.to_string(follow_program(program, "r")),
   )
 
-  Nil
+  assert optimize_program("rybryb") == "rrbbyy"
+  assert optimize_program("vrvbvg") == "rvvvbg"
+  assert follow_program(optimize_program("groovyyoyo"), "r") == 55
+  assert follow_program(optimize_program("roygbvroygbvroygbv"), "r") == 103
+
+  io.println(
+    "Following the input program if the program was properly optimized causes the robot to travel a distance of "
+    <> int.to_string(follow_program(optimize_program(program), "r")),
+  )
 }
-// For part 2: For each traversed waypoint, rearrange the program to take the furthest distance:
-// This means in practice, among the remaining letters, find the one which yields a distance of 6 (or the last visited waypoint).
-// If that one doesn't exists, go down the list. Likely the cheapest solution is to just take the waypoint pattern in reverse and
-// count the distance to the last visited waypoint.
