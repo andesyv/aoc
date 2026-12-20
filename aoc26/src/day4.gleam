@@ -140,13 +140,35 @@ o??v???y",
 
   let assert Ok(input) = simplifile.read("./inputs/4.txt")
     as "Failed to read file"
+  let input = input |> parse
   let count_of_required_instructions =
     input
-    |> parse
     |> list.map(fn(barcode) { find_best_instruction(barcode, 1) })
     |> list.fold(0, int.add)
   io.println(
     "Sum of required instructions: "
     <> count_of_required_instructions |> int.to_string,
+  )
+  let long_example_input =
+    "rro??
+?g
+?g???
+??r?????
+??g?
+??
+yy?v?o
+???v
+b?g??
+?y??v?or
+????r?o
+??
+?????
+?r??v?r"
+  assert find_best_instruction(long_example_input |> parse |> list.flatten, 1)
+    == 16
+
+  io.println(
+    "Joining all barcode lines into one huge one instead yields an instruction cost of: "
+    <> find_best_instruction(input |> list.flatten, 1) |> int.to_string,
   )
 }
